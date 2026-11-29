@@ -55,6 +55,23 @@ the exported file re-reviewed as 100 % valid (see `composer stress`).
 
 For anything that isn't just an attribute of the same name use `->resolve()`.
 
+When **most** columns aren't attributes (say one row per entry with a column per language, while the list shows one record per language), implement `CustomizesExport` on the importer instead. The export action and `FileExport` then use it:
+
+```php
+class EntryImporter extends Importer implements CustomizesExport
+{
+    public static function modifyExportQuery(Builder $query): Builder
+    {
+        return $query->where('locale', 'en');               // one row per entry
+    }
+
+    public static function resolveExportValue(Model $record, string $column): mixed
+    {
+        return $record->page->valueForImportColumn($column); // e.g. title_zh_HK
+    }
+}
+```
+
 ## Rules stay valid: `verify()`
 
 Data that is already in your database may not satisfy the importer's rules (an old record with a bad e-mail). `verify()` runs the exported file through the importer's own
