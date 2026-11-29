@@ -9,6 +9,7 @@ use Filament\Contracts\Plugin;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use SolutionForest\FilamentImportWizard\Http\ChunkedUploadController;
@@ -401,13 +402,23 @@ final class ImportWizardPlugin implements Plugin
     }
 
     /**
-     * Uploads are kept per panel so two panels never see each other's files.
+     * Uploads are kept per panel, and per tenant on panels with tenancy, so two
+     * panels or two tenants never see each other's files.
      */
     public function getDirectory(?string $panelId = null): string
     {
-        $panelId ??= self::panel()?->getId();
+        $panel = self::panel();
+        $panelId ??= $panel?->getId();
 
-        return $panelId === null ? $this->directory : $this->directory.'/'.$panelId;
+        if ($panelId === null) {
+            return $this->directory;
+        }
+
+        $tenant = $panel !== null && $panel->getId() === $panelId && $panel->hasTenancy() ? Filament::getTenant() : null;
+
+        return $tenant instanceof Model
+            ? $this->directory.'/'.$panelId.'/tenant-'.ImportAudit::tenantKey($tenant)
+            : $this->directory.'/'.$panelId;
     }
 
     public function getChunkSize(): int

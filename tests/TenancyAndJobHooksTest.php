@@ -14,6 +14,7 @@ use SolutionForest\FilamentImportWizard\Checks\Stores\DatabaseSeenStore;
 use SolutionForest\FilamentImportWizard\Checks\Stores\SqliteSeenStore;
 use SolutionForest\FilamentImportWizard\Checks\UniqueInFile;
 use SolutionForest\FilamentImportWizard\Headless\HeadlessImport;
+use SolutionForest\FilamentImportWizard\ImportWizardPlugin;
 use SolutionForest\FilamentImportWizard\Models\AuditStatus;
 use SolutionForest\FilamentImportWizard\Models\ImportAudit;
 use SolutionForest\FilamentImportWizard\Pages\ImportAuditsPage;
@@ -203,3 +204,24 @@ class WriterStubImporter extends Importer
         return $record;
     }
 }
+
+it('keeps each tenant\'s uploads in its own folder and prunes them all', function () {
+    [$a, $b] = [Team::query()->create(['name' => 'A']), Team::query()->create(['name' => 'B'])];
+    Filament::setCurrentPanel(Filament::getPanel('teams'));
+    $plugin = ImportWizardPlugin::current();
+
+    Filament::setTenant($a, isQuiet: true);
+    $ofA = $plugin->getDirectory();
+    Filament::setTenant($b, isQuiet: true);
+    $ofB = $plugin->getDirectory();
+
+    expect($ofA)->toBe('team-imports/teams/tenant-'.$a->getKey())
+        ->and($ofB)->toBe('team-imports/teams/tenant-'.$b->getKey());
+
+    Storage::disk('imports')->put($ofA.'/.chunks/old/manifest.json', json_encode(['created_at' => time() - 100 * 3600]));
+    Filament::setTenant(null, isQuiet: true);
+
+    $this->artisan('import-wizard:prune-uploads')->assertSuccessful();
+
+    expect(Storage::disk('imports')->exists($ofA.'/.chunks/old/manifest.json'))->toBeFalse();
+});

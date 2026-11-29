@@ -6,6 +6,7 @@ On a panel with [Filament tenancy](https://filamentphp.com/docs/panels/tenancy),
 
 - the **Import audit** page lists only the current tenant's runs, even for users allowed to see every run (`canViewAllAuditsUsing()`);
 - approving or rejecting a run of another tenant is refused (`ImportApprovals::canDecide()` returns false, and the actions are hidden);
+- uploads are stored per tenant (`{directory}/{panel}/tenant-{key}`), so one tenant's files are never accepted in another's wizard; `import-wizard:prune-uploads` cleans every tenant folder;
 - runs from panels without tenancy keep `null` and behave as before.
 
 Headless runs record a tenant when you give one:
