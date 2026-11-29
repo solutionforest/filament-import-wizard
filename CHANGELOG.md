@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.14.0
+- **Fixed on MySQL**: the review preview kept its columns in file order (MySQL's JSON type reordered them); review slices are now stored as text.
 - **Multi-tenant panels**: runs record their Filament tenant. The Import audit page, approvals and rejections are limited to the current tenant, so one tenant never sees or decides another's imports. `HeadlessImport::tenant()` records one for headless runs. New migration (`tenant_type`, `tenant_id`). `docs/multi-tenancy.md`.
 - **Code around every queued job**: `ImportJobContext::around(fn (JobRun $run, Closure $next) => …)` wraps each review and import slice, so apps can set up their own context (a tenant connection, a current-site service) before rows are read or written.
 - **`LocaleColumns::writeUsing()`**: write translations stored outside the record's attributes (e.g. one row per language).
