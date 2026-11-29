@@ -6,6 +6,7 @@ use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use SolutionForest\FilamentImportWizard\Audit\AuditRecorder;
@@ -13,6 +14,7 @@ use SolutionForest\FilamentImportWizard\Audit\ImportApprovals;
 use SolutionForest\FilamentImportWizard\Checks\Stores\DatabaseSeenStore;
 use SolutionForest\FilamentImportWizard\Checks\Stores\SqliteSeenStore;
 use SolutionForest\FilamentImportWizard\Checks\UniqueInFile;
+use SolutionForest\FilamentImportWizard\Contracts\CommitsRowsIndividually;
 use SolutionForest\FilamentImportWizard\Headless\HeadlessImport;
 use SolutionForest\FilamentImportWizard\ImportWizardPlugin;
 use SolutionForest\FilamentImportWizard\Models\AuditStatus;
@@ -253,9 +255,9 @@ class PlainLevelImporter extends ContactImporter
 
     public function saveRecord(): void
     {
-        static::$levels[] = Illuminate\Support\Facades\DB::transactionLevel();
+        static::$levels[] = DB::transactionLevel();
         parent::saveRecord();
     }
 }
 
-class RowLevelImporter extends PlainLevelImporter implements SolutionForest\FilamentImportWizard\Contracts\CommitsRowsIndividually {}
+class RowLevelImporter extends PlainLevelImporter implements CommitsRowsIndividually {}
