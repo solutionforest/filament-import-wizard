@@ -6,6 +6,7 @@
 - **Code around every queued job**: `ImportJobContext::around(fn (JobRun $run, Closure $next) => …)` wraps each review and import slice, so apps can set up their own context (a tenant connection, a current-site service) before rows are read or written.
 - **`LocaleColumns::writeUsing()`**: write translations stored outside the record's attributes (e.g. one row per language).
 - **Exports for importers whose columns aren't attributes**: an importer implementing `CustomizesExport` chooses the exported records (`modifyExportQuery()`) and computes each value (`resolveExportValue()`), e.g. one row per entry with a column per language.
+- **`CommitsRowsIndividually`**: importers whose rows are each atomic and safe to repeat can commit row by row instead of one transaction per slice. On PostgreSQL that doubled the speed of rows that open several savepoints each.
 - **`ext-pdo_sqlite` is optional**: `seen_store` defaults to `auto` (SQLite when the extension is loaded, else the database).
 - **CI on PostgreSQL and MySQL** besides SQLite, plus an Octane safety test (no per-request static state; jobs run back to back without leaking context).
 - **Filament 5.12 compatibility**: Filament now restores the panel inside queued import jobs; the test suite was updated for it and for its panel-origin check on nested Livewire components.

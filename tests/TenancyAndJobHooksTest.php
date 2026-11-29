@@ -225,3 +225,37 @@ it('keeps each tenant\'s uploads in its own folder and prunes them all', functio
 
     expect(Storage::disk('imports')->exists($ofA.'/.chunks/old/manifest.json'))->toBeFalse();
 });
+
+it('commits row by row for importers that opt in, and still counts once per slice', function () {
+    Storage::disk('imports')->put('api/rows.csv', "name,email\nAna,ana@x.com\nBen,bad\nCy,cy@x.com\n");
+    $user = User::forceCreate(['name' => 'Api']);
+    RowLevelImporter::$levels = [];
+
+    $import = HeadlessImport::for(RowLevelImporter::class)->file('api/rows.csv', disk: 'imports')->autoMap()->user($user)->start(allowInvalid: true);
+
+    $rowByRow = RowLevelImporter::$levels;
+    expect($import->refresh()->successful_rows)->toBe(2)
+        ->and($import->processed_rows)->toBe(3)
+        ->and($import->getFailedRowsCount())->toBe(1);
+
+    // The same rows without the opt-in run one transaction deeper: inside the slice's transaction.
+    // (On the sync queue Laravel runs batch jobs inside its own batch transaction, so compare levels.)
+    PlainLevelImporter::$levels = [];
+    HeadlessImport::for(PlainLevelImporter::class)->file('api/rows.csv', disk: 'imports')->autoMap()->user($user)->start(allowInvalid: true);
+    expect($rowByRow)->toHaveCount(2)
+        ->and(PlainLevelImporter::$levels)->toBe(array_map(fn (int $level): int => $level + 1, $rowByRow));
+});
+
+class PlainLevelImporter extends ContactImporter
+{
+    /** @var list<int> */
+    public static array $levels = [];
+
+    public function saveRecord(): void
+    {
+        static::$levels[] = Illuminate\Support\Facades\DB::transactionLevel();
+        parent::saveRecord();
+    }
+}
+
+class RowLevelImporter extends PlainLevelImporter implements SolutionForest\FilamentImportWizard\Contracts\CommitsRowsIndividually {}
