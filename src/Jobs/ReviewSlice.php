@@ -12,6 +12,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\DB;
+use SolutionForest\FilamentImportWizard\Support\ImportJobContext;
+use SolutionForest\FilamentImportWizard\Support\JobRun;
 use SolutionForest\FilamentImportWizard\Support\RowValidator;
 use SolutionForest\FilamentImportWizard\Support\Slice;
 
@@ -71,7 +73,9 @@ class ReviewSlice implements ShouldQueue
         }
 
         try {
-            $this->review();
+            ImportJobContext::run($this->importer, $this->options, null, JobRun::REVIEW, function (): void {
+                $this->review();
+            });
         } finally {
             if (! $previous instanceof Authenticatable && method_exists($guard, 'forgetUser')) {
                 $guard->forgetUser();

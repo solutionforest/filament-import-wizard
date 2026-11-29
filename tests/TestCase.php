@@ -44,13 +44,35 @@ abstract class TestCase extends Orchestra
             Fixtures\StaffPanelProvider::class,
             Fixtures\PlainPanelProvider::class,
             Fixtures\ParallelPanelProvider::class,
+            Fixtures\TeamsPanelProvider::class,
         ];
     }
 
     protected function defineEnvironment($app): void
     {
         $app->bind(Authenticatable::class, User::class);
+        // Filament 5.12+ restores the panel in queued import jobs and, for users that are not a
+        // FilamentUser (the plain test user), only allows that in the local environment.
+        $app['config']->set('app.env', 'local');
         $app['config']->set('database.default', 'testing');
+
+        // CI also runs the suite on PostgreSQL and MySQL: DB_CONNECTION=pgsql|mysql plus DB_HOST etc.
+        $driver = getenv('DB_CONNECTION');
+        if (in_array($driver, ['pgsql', 'mysql'], true)) {
+            $app['config']->set('database.connections.testing', [
+                'driver' => $driver,
+                'host' => getenv('DB_HOST') ?: '127.0.0.1',
+                'port' => getenv('DB_PORT') ?: ($driver === 'pgsql' ? '5432' : '3306'),
+                'database' => getenv('DB_DATABASE') ?: 'import_wizard_test',
+                'username' => getenv('DB_USERNAME') ?: 'root',
+                'password' => getenv('DB_PASSWORD') ?: '',
+                'charset' => $driver === 'pgsql' ? 'utf8' : 'utf8mb4',
+                'collation' => $driver === 'mysql' ? 'utf8mb4_unicode_ci' : null,
+                'prefix' => '',
+                'search_path' => 'public',
+                'sslmode' => 'prefer',
+            ]);
+        }
         $app['config']->set('queue.default', 'sync');
         $app['config']->set('cache.default', 'array');
         $app['config']->set('queue.batching.database', 'testing');
@@ -65,9 +87,19 @@ abstract class TestCase extends Orchestra
     {
         parent::setUp();
 
+        // A server database keeps its tables between tests (SQLite in memory starts empty).
+        if (Schema::getConnection()->getDriverName() !== 'sqlite') {
+            Schema::dropAllTables();
+        }
+
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
             $table->string('name')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('teams', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
             $table->timestamps();
         });
         Schema::create('contacts', function (Blueprint $table): void {
@@ -90,9 +122,13 @@ abstract class TestCase extends Orchestra
             $table->integer('finished_at')->nullable();
         });
 
-        foreach (glob(base_path('../../../../vendor/filament/actions/database/migrations/*.php') ?: []) as $_) {
-        }
-        foreach (array_merge(glob(dirname(__DIR__).'/vendor/filament/actions/database/migrations/*.php') ?: [], glob(dirname(__DIR__).'/database/migrations/*.php') ?: []) as $migration) {
+        // Filament's stubs in dependency order (failed rows reference imports; PostgreSQL and MySQL check that).
+        $filament = array_map(
+            fn (string $table): string => dirname(__DIR__)."/vendor/filament/actions/database/migrations/create_{$table}_table.php",
+            ['imports', 'exports', 'failed_import_rows'],
+        );
+
+        foreach (array_merge($filament, glob(dirname(__DIR__).'/database/migrations/*.php') ?: []) as $migration) {
             (require $migration)->up();
         }
 

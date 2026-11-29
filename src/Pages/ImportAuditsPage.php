@@ -106,6 +106,11 @@ class ImportAuditsPage extends Page implements HasTable
             $query->where('panel_id', $panelId);
         }
 
+        // On panels with tenancy, every tenant only sees (and decides) its own runs.
+        if (Filament::hasTenancy()) {
+            $query->forTenant(Filament::getTenant());
+        }
+
         if ($user === null) {
             return $query->whereRaw('1 = 0');
         }
@@ -136,7 +141,7 @@ class ImportAuditsPage extends Page implements HasTable
     {
         $user = Filament::auth()->user();
 
-        if (! $user instanceof Authenticatable) {
+        if (! $user instanceof Authenticatable || ! $this->canDecide($audit)) {
             return;
         }
 

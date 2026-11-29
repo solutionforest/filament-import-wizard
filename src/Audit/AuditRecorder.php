@@ -7,6 +7,7 @@ namespace SolutionForest\FilamentImportWizard\Audit;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use SolutionForest\FilamentImportWizard\Events\ImportAuditStatusChanged;
@@ -23,6 +24,7 @@ class AuditRecorder
 {
     /**
      * @param  class-string<Importer>  $importer
+     * @param  Model|null  $tenant  the Filament tenant (e.g. Filament::getTenant()); null without tenancy
      */
     public function uploaded(
         ?string $panelId,
@@ -34,9 +36,12 @@ class AuditRecorder
         string $filePath,
         string $delimiter,
         ?string $ipAddress,
+        ?Model $tenant = null,
     ): ImportAudit {
         $audit = ImportAudit::query()->create([
             'panel_id' => $panelId,
+            'tenant_type' => $tenant?->getMorphClass(),
+            'tenant_id' => $tenant instanceof Model ? ImportAudit::tenantKey($tenant) : null,
             'user_id' => $this->id($user),
             'importer' => $importer,
             'file_name' => $fileName,

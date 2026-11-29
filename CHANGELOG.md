@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+- **Multi-tenant panels**: runs record their Filament tenant. The Import audit page, approvals and rejections are limited to the current tenant, so one tenant never sees or decides another's imports. `HeadlessImport::tenant()` records one for headless runs. New migration (`tenant_type`, `tenant_id`). `docs/multi-tenancy.md`.
+- **Code around every queued job**: `ImportJobContext::around(fn (JobRun $run, Closure $next) => …)` wraps each review and import slice, so apps can set up their own context (a tenant connection, a current-site service) before rows are read or written.
+- **`LocaleColumns::writeUsing()`**: write translations stored outside the record's attributes (e.g. one row per language).
+- **`ext-pdo_sqlite` is optional**: `seen_store` defaults to `auto` (SQLite when the extension is loaded, else the database).
+- **CI on PostgreSQL and MySQL** besides SQLite, plus an Octane safety test (no per-request static state; jobs run back to back without leaking context).
+- **Filament 5.12 compatibility**: Filament now restores the panel inside queued import jobs; the test suite was updated for it and for its panel-origin check on nested Livewire components.
+
 ## 0.13.0
 - **Quick start from a model**: `ImportWizardAction::make()->forModel(Product::class)` (or `ModelImporters::for(Product::class)` for the headless API and console) generates an importer from the model's table — fillable columns, types, nullability and `varchar` lengths become casts and rules; a blank cell in a NOT NULL column uses the column default. The class is generated from its own name, so queue workers define it too; it is only ever generated for real Eloquent models. `docs/quick-start-model.md`.
 - Translations (en, zh_CN, zh_TW, zh_HK) for the generated importer's completion message.

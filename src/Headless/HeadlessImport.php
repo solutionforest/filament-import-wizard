@@ -9,6 +9,7 @@ use Filament\Actions\Imports\ImportColumn;
 use Filament\Actions\Imports\Importer;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -73,6 +74,8 @@ final class HeadlessImport
     private bool $audit = false;
 
     private ?Authenticatable $user = null;
+
+    private ?Model $tenant = null;
 
     private ?CsvSource $source = null;
 
@@ -281,6 +284,17 @@ final class HeadlessImport
         return $this;
     }
 
+    /**
+     * The Filament tenant the run belongs to (recorded on its audit), e.g. the
+     * team or site the import is for.
+     */
+    public function tenant(?Model $tenant): self
+    {
+        $this->tenant = $tenant;
+
+        return $this;
+    }
+
     public function chunkSize(int $rows): self
     {
         $this->chunkSize = max(1, $rows);
@@ -433,6 +447,7 @@ final class HeadlessImport
             $source->getPath(),
             $source->getDelimiter(),
             null,
+            $this->tenant,
         );
 
         $recorder->reviewed($audit, $this->columnMap, $this->options, $review->totalRows, $review->invalidRows, [

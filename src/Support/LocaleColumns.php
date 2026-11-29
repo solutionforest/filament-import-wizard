@@ -41,6 +41,9 @@ class LocaleColumns
     /** @var list<string> */
     protected array $requiredLocales = [];
 
+    /** @var (Closure(Model, string, mixed): void)|null */
+    protected ?Closure $writer = null;
+
     /**
      * @param  list<string>  $locales
      */
@@ -86,6 +89,25 @@ class LocaleColumns
     }
 
     /**
+     * Write each language yourself, for translations that are not a JSON or
+     * spatie-translatable attribute, e.g. one row per language:
+     *
+     * ```php
+     * ->writeUsing(fn (Post $post, string $locale, mixed $value) => $post->pendingTranslations[$locale]['title'] = $value)
+     * ```
+     *
+     * Blank values are still skipped, so a partial file never wipes a translation.
+     *
+     * @param  Closure(Model, string, mixed): void  $writer  called with (record, locale, value)
+     */
+    public function writeUsing(Closure $writer): static
+    {
+        $this->writer = $writer;
+
+        return $this;
+    }
+
+    /**
      * Name of the import column for a language: `title` + `en` → `title_en`.
      */
     public static function columnName(string $field, string $locale): string
@@ -119,16 +141,23 @@ class LocaleColumns
             ])
             ->requiredMapping($required)
             ->rules($required ? ['required', ...$this->rules] : $this->rules)
-            ->fillRecordUsing(self::filler($field, $locale));
+            ->fillRecordUsing($this->filler($locale));
     }
 
     /**
      * @return Closure(mixed, Model): void
      */
-    protected static function filler(string $field, string $locale): Closure
+    protected function filler(string $locale): Closure
     {
-        return function (mixed $state, Model $record) use ($field, $locale): void {
-            self::set($record, $field, $locale, $state);
+        $field = $this->field;
+        $writer = $this->writer;
+
+        return static function (mixed $state, Model $record) use ($field, $locale, $writer): void {
+            if ($writer === null) {
+                self::set($record, $field, $locale, $state);
+            } elseif (! blank($state)) {
+                $writer($record, $locale, $state);
+            }
         };
     }
 

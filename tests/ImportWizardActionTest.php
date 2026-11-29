@@ -22,6 +22,14 @@ it('opens the wizard in a slide-over from a header action', function () {
         ->mountAction('importWizard')
         ->assertActionMounted('importWizard');
 
+});
+
+// Rendered on its own: Filament 5.12+ validates the panel origin of nested Livewire components, so
+// mounting one after a Livewire test request in the same test answers 404.
+it('configures the action and renders the wizard as its modal content', function () {
+    $this->actingAs(User::forceCreate(['name' => 'Admin']));
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+
     $action = ImportWizardAction::make()->importer(ContactImporter::class);
 
     expect($action->getImporter())->toBe(ContactImporter::class)

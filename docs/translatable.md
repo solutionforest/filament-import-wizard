@@ -30,6 +30,20 @@ public static function getColumns(): array
 
 `LocaleColumns::set($record, 'name', 'en', 'Hello')` does the same write by hand if you need it in a custom `fillRecord()`.
 
+### Translations stored elsewhere
+
+If your translations are not an attribute (for example one row per language in another table), write them yourself:
+
+```php
+...LocaleColumns::make('title', ['en', 'zh_HK'])
+    ->writeUsing(function (Post $post, string $locale, mixed $value): void {
+        $post->pendingTitles[$locale] = $value;   // saved in your importer's afterSave()
+    })
+    ->columns(),
+```
+
+The writer is called with (record, locale, value) for every language that has a value. Blank cells are still skipped.
+
 ## Notes
 
 - The attribute (`name`) must be translatable or array / JSON-cast on the model; the generated columns never write to `name_en` itself.

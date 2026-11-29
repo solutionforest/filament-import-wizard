@@ -685,6 +685,7 @@ trait ManagesImportWizard
             $this->filePath,
             $this->delimiter,
             request()->ip(),
+            Filament::getTenant(),
         )->id;
     }
 

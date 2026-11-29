@@ -7,6 +7,8 @@ namespace SolutionForest\FilamentImportWizard\Jobs;
 use Filament\Actions\Imports\Jobs\ImportCsv;
 use Filament\Actions\Imports\Models\Import;
 use InvalidArgumentException;
+use SolutionForest\FilamentImportWizard\Support\ImportJobContext;
+use SolutionForest\FilamentImportWizard\Support\JobRun;
 use SolutionForest\FilamentImportWizard\Support\Slice;
 
 /**
@@ -46,8 +48,10 @@ class ImportCsvSlice extends ImportCsv
 
     public function handle(): void
     {
-        $this->rows = $this->slice->rows();
+        ImportJobContext::run($this->import->importer, $this->options, $this->import, JobRun::IMPORT, function (): void {
+            $this->rows = $this->slice->rows();
 
-        parent::handle();
+            parent::handle();
+        });
     }
 }

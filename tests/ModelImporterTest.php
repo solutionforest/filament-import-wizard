@@ -41,8 +41,9 @@ it('builds import columns from the table', function () {
         ->and($columns->keys()->all())->toBe(['sku', 'title', 'contact_email', 'stock', 'price', 'active', 'released_at'])
         ->and($columns['sku']->getDataValidationRules())->toContain('required')  // max:20 only on drivers that report the length (MySQL, Postgres)
         ->and($columns['sku']->isMappingRequired())->toBeTrue()
-        ->and($columns['title']->getDataValidationRules())->toBe(['nullable'])
-        ->and($columns['contact_email']->getDataValidationRules())->toBe(['nullable', 'email'])
+        // MySQL also reports varchar lengths (max:255); SQLite and PostgreSQL don't here.
+        ->and(array_values(array_diff($columns['title']->getDataValidationRules(), ['max:255'])))->toBe(['nullable'])
+        ->and(array_values(array_diff($columns['contact_email']->getDataValidationRules(), ['max:255'])))->toBe(['nullable', 'email'])
         ->and($columns['stock']->getDataValidationRules())->toBe(['nullable', 'integer'])
         ->and($columns['price']->getDataValidationRules())->toBe(['required', 'numeric'])
         ->and($columns['active']->getDataValidationRules())->toBe(['nullable', 'boolean'])
@@ -77,7 +78,12 @@ it('reviews and imports a file with no importer class written', function () {
 
     $headless->user(User::forceCreate(['name' => 'Api']))->start();
 
-    expect(QuickProduct::query()->orderBy('id')->get(['sku', 'title', 'stock', 'price', 'active'])->map->toArray()->all())->toBe([
+    // Drivers return decimals and booleans differently (SQLite: 1.5 / 1; PostgreSQL: '1.50' / true).
+    $rows = QuickProduct::query()->orderBy('id')->get(['sku', 'title', 'stock', 'price', 'active'])
+        ->map(fn (QuickProduct $product): array => [...$product->toArray(), 'stock' => (int) $product->getAttribute('stock'), 'price' => (float) $product->getAttribute('price'), 'active' => (int) $product->getAttribute('active')])
+        ->all();
+
+    expect($rows)->toBe([
         ['sku' => 'A-1', 'title' => 'Pen', 'stock' => 5, 'price' => 1.5, 'active' => 1],
         ['sku' => 'B-2', 'title' => null, 'stock' => 0, 'price' => 9.99, 'active' => 1],
     ]);

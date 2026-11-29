@@ -25,7 +25,7 @@
 
 | Key | Env | Default | |
 | --- | --- | --- | --- |
-| `seen_store` | `IMPORT_WIZARD_SEEN_STORE` | `sqlite` | `sqlite` (one server) or `database` (shared) |
+| `seen_store` | `IMPORT_WIZARD_SEEN_STORE` | `auto` | `auto` (`sqlite` if `pdo_sqlite` is loaded, else `database`), `sqlite` (one server) or `database` (shared) |
 | `job_timeout` | `IMPORT_WIZARD_JOB_TIMEOUT` | `600` | Seconds a queued slice may run |
 | `preview_rows` | `IMPORT_WIZARD_PREVIEW_ROWS` | `10` | Rows in the Map / Review preview tables |
 

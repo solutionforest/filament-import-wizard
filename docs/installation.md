@@ -9,7 +9,7 @@ composer config repositories.filament-import-wizard vcs https://github.com/solut
 composer require solution-forest/filament-import-wizard:^0.8
 ```
 
-Requirements: PHP 8.2+, Filament 5 (and the Laravel version it requires), `ext-pdo_sqlite`.
+Requirements: PHP 8.2+, Filament 5 (and the Laravel version it requires). `ext-pdo_sqlite` is optional: with it, duplicate checks use a throw-away SQLite file; without it, the application database.
 
 ## 2. Database tables
 

@@ -6,6 +6,7 @@ namespace SolutionForest\FilamentImportWizard\Models;
 
 use Filament\Actions\Imports\Importer;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +18,8 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property string|null $panel_id
+ * @property string|null $tenant_type Morph class of the Filament tenant (null without tenancy)
+ * @property string|null $tenant_id
  * @property int|null $user_id
  * @property class-string<Importer> $importer
  * @property string $file_name
@@ -83,5 +86,41 @@ class ImportAudit extends Model
     public function isPendingApproval(): bool
     {
         return $this->status === AuditStatus::PendingApproval;
+    }
+
+    /**
+     * Only runs of this Filament tenant; with no tenant, only runs recorded without one.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeForTenant(Builder $query, ?Model $tenant): Builder
+    {
+        if (! $tenant instanceof Model) {
+            return $query->whereNull('tenant_type')->whereNull('tenant_id');
+        }
+
+        return $query
+            ->where('tenant_type', $tenant->getMorphClass())
+            ->where('tenant_id', self::tenantKey($tenant));
+    }
+
+    public static function tenantKey(Model $tenant): string
+    {
+        $key = $tenant->getKey();
+
+        return is_int($key) || is_string($key) ? (string) $key : '';
+    }
+
+    /**
+     * Whether this run belongs to the given tenant (or to no tenant, when null).
+     */
+    public function belongsToTenant(?Model $tenant): bool
+    {
+        if (! $tenant instanceof Model) {
+            return $this->tenant_type === null && $this->tenant_id === null;
+        }
+
+        return $this->tenant_type === $tenant->getMorphClass() && $this->tenant_id === self::tenantKey($tenant);
     }
 }

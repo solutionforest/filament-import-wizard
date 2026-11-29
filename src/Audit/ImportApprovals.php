@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SolutionForest\FilamentImportWizard\Audit;
 
 use Filament\Actions\Imports\Importer;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use RuntimeException;
@@ -66,6 +67,11 @@ class ImportApprovals
     public function canDecide(ImportAudit $audit, Authenticatable $user): bool
     {
         if (! $audit->isPendingApproval()) {
+            return false;
+        }
+
+        // On a panel with tenancy, only runs of the current tenant can be decided.
+        if (Filament::hasTenancy() && ! $audit->belongsToTenant(Filament::getTenant())) {
             return false;
         }
 
