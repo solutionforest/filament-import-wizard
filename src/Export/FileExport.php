@@ -21,6 +21,7 @@ use OpenSpout\Common\Entity\Row;
 use OpenSpout\Writer\CSV\Writer as CsvWriter;
 use OpenSpout\Writer\XLSX\Writer as XlsxWriter;
 use ReflectionProperty;
+use SolutionForest\FilamentImportWizard\Contracts\CustomizesExport;
 use SolutionForest\FilamentImportWizard\Headless\HeadlessImport;
 use SolutionForest\FilamentImportWizard\Headless\ReviewResult;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -287,6 +288,12 @@ final class FileExport
     private function records(array $columns): \Generator
     {
         $query = $this->query ?? $this->defaultQuery();
+
+        if (is_subclass_of($this->importer, CustomizesExport::class)) {
+            // A relation (e.g. a relation manager's records) becomes its constrained query.
+            $query = $this->importer::modifyExportQuery($query instanceof Relation ? $query->getQuery() : $query);
+        }
+
         // lazyById() pages by primary key and would override a requested ordering: respect an explicit
         // ORDER BY (the caller's responsibility to make it deterministic) and use it otherwise.
         $ordered = $query instanceof Relation ? $query->getQuery()->getQuery()->orders : $query->getQuery()->orders;
@@ -320,6 +327,10 @@ final class FileExport
 
         if (isset($this->resolvers[$name])) {
             return ($this->resolvers[$name])($record);
+        }
+
+        if (is_subclass_of($this->importer, CustomizesExport::class)) {
+            return $this->importer::resolveExportValue($record, $name);
         }
 
         if ($column->hasRelationship()) {

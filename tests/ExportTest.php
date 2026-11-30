@@ -1,9 +1,12 @@
 <?php
 
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Livewire\Livewire;
 use SolutionForest\FilamentImportWizard\Actions\ExportFileAction;
+use SolutionForest\FilamentImportWizard\Contracts\CustomizesExport;
 use SolutionForest\FilamentImportWizard\Export\FileExport;
 use SolutionForest\FilamentImportWizard\Headless\HeadlessImport;
 use SolutionForest\FilamentImportWizard\Tests\Fixtures\ActionHostPage;
@@ -180,3 +183,39 @@ it('downloads from a header action, with the format chosen in a modal', function
 
     expect(fn () => ExportFileAction::make()->getImporter())->toThrow(LogicException::class);
 });
+
+it('lets an importer choose the exported records and compute the values', function () {
+    Contact::create(['name' => 'Ana', 'email' => 'ana@x.com']);
+    Contact::create(['name' => 'Ben', 'email' => 'ben@x.com']);
+
+    $path = FileExport::for(CustomExportImporter::class)->format('csv')->store('exports/custom.csv', 'imports');
+
+    // CSV exports start with a UTF-8 BOM so Excel reads them right.
+    expect(trim(ltrim((string) Storage::disk('imports')->get($path), "\u{FEFF}")))->toBe("name,email,phone\nANA,ana@x.com,");
+});
+
+it('customizes exports of a relation too, and still guards the values it computes against formulas', function () {
+    $owner = Contact::create(['name' => 'Owner', 'email' => 'owner@x.com', 'phone' => 'team-1']);
+    Contact::create(['name' => 'Ana', 'email' => '=HYPERLINK("http://x")', 'phone' => 'team-1']);
+    Contact::create(['name' => 'Ana', 'email' => 'other@x.com', 'phone' => 'team-2']);
+
+    // The relation's records (same phone) are narrowed by the importer to Ana: the other Ana is not related.
+    $relation = $owner->hasMany(Contact::class, 'phone', 'phone');
+    $path = FileExport::for(CustomExportImporter::class)->format('csv')->query($relation)->store('exports/rel.csv', 'imports');
+
+    expect(trim(ltrim((string) Storage::disk('imports')->get($path), "\u{FEFF}")))
+        ->toBe("name,email,phone\nANA,\"'=HYPERLINK(\"\"http://x\"\")\",team-1");
+});
+
+class CustomExportImporter extends ContactImporter implements CustomizesExport
+{
+    public static function modifyExportQuery(Builder $query): Builder
+    {
+        return $query->where('name', 'Ana');
+    }
+
+    public static function resolveExportValue(Model $record, string $column): mixed
+    {
+        return $column === 'name' ? strtoupper((string) $record->getAttribute('name')) : $record->getAttribute($column);
+    }
+}

@@ -44,6 +44,7 @@ breaks apps under Octane:
 - services (`AuditRecorder`, `ImportApprovals`, `RowValidator`, `CsvSource`, `ChunkedUpload`, rule classes) are created per use;
 - row checks and seen-stores hold their state in per-instance objects backed by SQLite / the database, never in statics;
 - the event listener is registered once per worker boot;
+- `ImportJobContext` callbacks are registered once at boot and are the only static state (`tests/OctaneSafetyTest.php` fails on any other);
 - files are streamed and temporary files are removed in `finally` blocks, so workers don't accumulate memory or disk.
 
 Things to watch in **your** code:

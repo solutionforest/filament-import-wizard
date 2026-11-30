@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SolutionForest\FilamentImportWizard\Audit;
 
 use Filament\Actions\Imports\Importer;
+use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use RuntimeException;
@@ -12,6 +13,7 @@ use SolutionForest\FilamentImportWizard\ImportWizardPlugin;
 use SolutionForest\FilamentImportWizard\Models\ImportAudit;
 use SolutionForest\FilamentImportWizard\Support\CsvSource;
 use SolutionForest\FilamentImportWizard\Support\ImportStarter;
+use SolutionForest\FilamentImportWizard\Support\Users;
 
 /**
  * The maker–checker step: an approver releases (or rejects) an import that
@@ -69,6 +71,11 @@ class ImportApprovals
             return false;
         }
 
+        // On a panel with tenancy, only runs of the current tenant can be decided.
+        if (Filament::hasTenancy() && ! $audit->belongsToTenant(Filament::getTenant())) {
+            return false;
+        }
+
         $plugin = ImportWizardPlugin::current();
 
         $approverId = $user->getAuthIdentifier();
@@ -93,8 +100,6 @@ class ImportApprovals
             return null;
         }
 
-        $user = app(Authenticatable::class)->newQuery()->find($audit->user_id);
-
-        return $user instanceof Authenticatable ? $user : null;
+        return Users::find($audit->user_id, Filament::getCurrentPanel()?->getAuthGuard());
     }
 }

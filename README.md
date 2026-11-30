@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Filament-5.x-FDAE4B" alt="Filament 5">
   <img src="https://img.shields.io/badge/PHPStan-level%2010-brightgreen?logo=php&logoColor=white" alt="PHPStan level 10">
   <a href="https://github.com/solutionforest/filament-import-wizard/actions/workflows/ci.yml"><img src="https://github.com/solutionforest/filament-import-wizard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/release-0.13.0-4f46e5" alt="Release 0.13.0">
+  <img src="https://img.shields.io/badge/release-0.14.0-4f46e5" alt="Release 0.14.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT">
 </p>
 
@@ -41,10 +41,11 @@ Upload a file → map the columns → review every row → import (queued) → e
 | **Headless API** | `HeadlessImport` runs the same upload → map → review → import pipeline from an API endpoint, a job or a command — [headless API](docs/headless-api.md) |
 | **Audit trail** *(optional)* | Who imported what (file SHA-256, mapping, review result, outcome) with an immutable event history and an **Import audit** page — [audit](docs/audit-and-approval.md) |
 | **Approval flow** *(optional)* | Maker–checker: hold an import for a second person, by rule (e.g. over 1,000 rows) — [audit & approval](docs/audit-and-approval.md) |
+| **Multi-tenant panels** | Audits, approvals and history scoped to the Filament tenant; a hook around every queued job for your own context (tenant database, current site) — [multi-tenancy](docs/multi-tenancy.md) |
 | **Multi-panel, multi-server** | Per-panel disk, directory and limits; shared-disk / database-backed state so any server can take any request; Horizon and Octane notes — [scaling](docs/scaling.md) |
 | **Translated** | English, 简体中文, 繁體中文 (TW / HK); plural-aware, locale-aware numbers and dates, RTL-safe — [localization](docs/localization.md) |
 | **Secure by default** | Locked wizard state, escaped output, confined uploads, allow-listed importer options, CSV formula guard on export; dedicated security tests and `composer audit` in CI |
-| **Quality gates** | PHPStan level 10, 130 Pest tests, security group, differential fuzz, mutation test, 50k–200k-row stress tests, CI matrix (PHP 8.2–8.4 × Laravel 12/13) — [testing](docs/testing.md) |
+| **Quality gates** | PHPStan level 10, 140 Pest tests on SQLite, PostgreSQL and MySQL, security group, differential fuzz, mutation test, 50k–200k-row stress tests, CI matrix (PHP 8.2–8.4 × Laravel 12/13) — [testing](docs/testing.md) |
 
 ## Video tutorial
 
@@ -58,18 +59,18 @@ Chapters and how it was recorded: [docs/video-tutorial.md](docs/video-tutorial.m
 
 | Package | PHP | Laravel | Filament | Livewire | Status |
 | --- | --- | --- | --- | --- | --- |
-| **0.10 – 0.13** | 8.2 – 8.4 ¹ | **12** ✅ · **13** ✅ · 11.28+ ² | **5.x** (tested on 5.11) | 4.x (via Filament 5) | **Current** |
-| 0.2 – 0.9 | 8.2 – 8.4 ¹ | 12 · 13 | 5.x | 4.x | Superseded — upgrade to 0.13 |
+| **0.10 – 0.14** | 8.2 – 8.4 ¹ | **12** ✅ · **13** ✅ · 11.28+ ² | **5.x** (tested on 5.12) | 4.x (via Filament 5) | **Current** |
+| 0.2 – 0.9 | 8.2 – 8.4 ¹ | 12 · 13 | 5.x | 4.x | Superseded — upgrade to 0.14 |
 | — | — | — | 3.x · 4.x | — | Not supported (built on Filament 5's importer and schema APIs) |
 
-✅ = the full test suite (Pest, 130 tests + fuzz, mutation and stress suites) passes on it · ¹ run on PHP 8.4; 8.2 and 8.3 are allowed by the constraints but were not run ·
+✅ = the full test suite (Pest, 140 tests + fuzz, mutation and stress suites) passes on it · ¹ run on PHP 8.4; 8.2 and 8.3 are allowed by the constraints but were not run ·
 ² allowed by Filament 5, not run — every Laravel 11.x release is currently flagged by Composer security advisories, so upgrade to 12+.
 
 | Environment | Status |
 | --- | --- |
 | Queue | `sync` (tested), `database` / `redis` / `sqs` via Filament batches · **Horizon**: supported — see [Scaling](docs/scaling.md) |
-| **Octane** | Code-reviewed for state leaks; not run under a live Octane server — see [Scaling](docs/scaling.md) |
-| Database | SQLite (tested). MySQL / PostgreSQL use only standard Laravel query-builder calls but were not run here |
+| **Octane** | A test fails on any per-request static state, and runs jobs back to back to check nothing leaks; not run under a live Octane server here — see [Scaling](docs/scaling.md) |
+| Database | SQLite, PostgreSQL and MySQL: the full suite runs on all three in CI |
 | File storage | `local` (tested). Any Flysystem disk (S3, NFS…) is supported by design; S3 was not run here |
 | Browsers | Chromium (tested) |
 
@@ -79,7 +80,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 ```bash
 composer config repositories.filament-import-wizard vcs https://github.com/solutionforest/filament-import-wizard.git
-composer require solution-forest/filament-import-wizard:^0.13
+composer require solution-forest/filament-import-wizard:^0.14
 php artisan migrate
 ```
 
@@ -147,6 +148,7 @@ $review->isValid() && $import->user($user)->start();            // queued, like 
 | [Other spreadsheet libraries](docs/interop.md) | maatwebsite/excel, spatie/simple-excel, fast-excel, simplesheet, xlswriter |
 | [Large files](docs/large-files.md) | Chunked upload, console import |
 | [Audit & approval](docs/audit-and-approval.md) | Optional trail and maker–checker |
+| [Multi-tenancy](docs/multi-tenancy.md) | Tenant-scoped audits and approvals; code around every queued job |
 | [Scaling](docs/scaling.md) | Several servers, Horizon, Octane |
 | [Configuration](docs/configuration.md) | Every option in one place |
 | [Localization](docs/localization.md) | Languages, overriding texts, adding a locale |

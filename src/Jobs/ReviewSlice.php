@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace SolutionForest\FilamentImportWizard\Jobs;
 
 use Filament\Actions\Imports\Importer;
+use Filament\Facades\Filament;
+use Filament\Models\Contracts\HasTenants;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Bus\Batchable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -12,8 +15,12 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\DB;
+use LogicException;
+use SolutionForest\FilamentImportWizard\Support\ImportJobContext;
+use SolutionForest\FilamentImportWizard\Support\JobRun;
 use SolutionForest\FilamentImportWizard\Support\RowValidator;
 use SolutionForest\FilamentImportWizard\Support\Slice;
+use SolutionForest\FilamentImportWizard\Support\Users;
 
 /**
  * Validates one slice of the file with the importer's own rules and stores the
@@ -28,6 +35,12 @@ class ReviewSlice implements ShouldQueue
     use Queueable;
 
     public int $timeout = 600;
+
+    /** The Filament panel the review was started in, restored while the slice runs. */
+    public ?string $panelId = null;
+
+    /** Key of the Filament tenant the review was started in (panels with tenancy). */
+    public int|string|null $tenantId = null;
 
     /**
      * @param  list<array<string, string>>  $chunk  a {@see Slice::toChunk()} descriptor
@@ -51,6 +64,13 @@ class ReviewSlice implements ShouldQueue
     ) {
         $timeout = config('import-wizard.job_timeout', 600);
         $this->timeout = is_numeric($timeout) ? max(1, (int) $timeout) : 600;
+
+        // Like Filament does for its import jobs: remember the panel and tenant of the request
+        // that started the review, so rules and ImportJobContext callbacks see them in the worker.
+        $panel = Filament::getCurrentPanel();
+        $this->panelId = $panel?->getId();
+        $tenantKey = $panel?->hasTenancy() ? Filament::getTenant()?->getKey() : null;
+        $this->tenantId = is_int($tenantKey) || is_string($tenantKey) ? $tenantKey : null;
     }
 
     public function handle(): void
@@ -63,20 +83,58 @@ class ReviewSlice implements ShouldQueue
         $previous = $guard->user();
 
         if ($this->userId !== null && ! $previous instanceof Authenticatable) {
-            $user = app(Authenticatable::class)->newQuery()->find($this->userId);
+            $user = Users::find($this->userId, $this->guard);
 
             if ($user instanceof Authenticatable) {
                 $guard->setUser($user);
             }
         }
 
+        $previousPanel = Filament::getCurrentPanel();
+        $previousTenant = Filament::getTenant();
+
         try {
-            $this->review();
+            $this->restorePanel($guard->user());
+
+            ImportJobContext::run($this->importer, $this->options, null, JobRun::REVIEW, function (): void {
+                $this->review();
+            });
         } finally {
+            Filament::setCurrentPanel($previousPanel);
+            Filament::setTenant($previousTenant, isQuiet: true);
+
             if (! $previous instanceof Authenticatable && method_exists($guard, 'forgetUser')) {
                 $guard->forgetUser();
             }
         }
+    }
+
+    /**
+     * Make the review's panel and tenant current, refusing a user who can no longer access the tenant.
+     */
+    protected function restorePanel(?Authenticatable $user): void
+    {
+        if ($this->panelId === null) {
+            return;
+        }
+
+        $panel = Filament::getPanels()[$this->panelId] ?? throw new LogicException("Panel [{$this->panelId}] no longer exists.");
+
+        Filament::setCurrentPanel($panel);
+        Filament::setTenant(null, isQuiet: true);
+
+        if ($this->tenantId === null) {
+            return;
+        }
+
+        $tenantModel = $panel->getTenantModel() ?? throw new LogicException("Panel [{$this->panelId}] no longer has tenancy enabled.");
+        $tenant = $tenantModel::query()->findOrFail($this->tenantId);
+
+        if (! $user instanceof HasTenants || ! $user->canAccessTenant($tenant)) {
+            throw new AuthorizationException;
+        }
+
+        Filament::setTenant($tenant, isQuiet: true);
     }
 
     protected function review(): void

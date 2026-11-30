@@ -334,11 +334,14 @@ trait ManagesImportWizard
     public function getChunkedUploadUrls(): array
     {
         $panel = Filament::getCurrentOrDefaultPanel();
+        // On panels with tenancy the endpoints live under the current tenant.
+        $tenant = $panel?->hasTenancy() ? Filament::getTenant() : null;
+        $parameters = $tenant !== null ? ['tenant' => $tenant] : [];
 
         return [
-            'start' => $panel?->route('import-wizard.upload.start') ?? '',
-            'chunk' => $panel?->route('import-wizard.upload.chunk') ?? '',
-            'complete' => $panel?->route('import-wizard.upload.complete') ?? '',
+            'start' => $panel?->route('import-wizard.upload.start', $parameters) ?? '',
+            'chunk' => $panel?->route('import-wizard.upload.chunk', $parameters) ?? '',
+            'complete' => $panel?->route('import-wizard.upload.complete', $parameters) ?? '',
         ];
     }
 
@@ -685,6 +688,7 @@ trait ManagesImportWizard
             $this->filePath,
             $this->delimiter,
             request()->ip(),
+            Filament::getTenant(),
         )->id;
     }
 

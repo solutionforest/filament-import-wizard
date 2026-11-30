@@ -6,6 +6,7 @@ namespace SolutionForest\FilamentImportWizard\Console;
 
 use Filament\Facades\Filament;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 use SolutionForest\FilamentImportWizard\ImportWizardPlugin;
 use SolutionForest\FilamentImportWizard\Support\ChunkedUpload;
 
@@ -27,7 +28,16 @@ class PruneUploadsCommand extends Command
             Filament::setCurrentPanel($panel);
             $plugin = ImportWizardPlugin::current();
 
-            $removed += (new ChunkedUpload($plugin->getDisk(), $plugin->getDirectory()))->prune((int) $this->option('hours'));
+            $directory = $plugin->getDirectory();
+            // On panels with tenancy, every tenant has its own folder below the panel's.
+            $tenantDirectories = array_filter(
+                Storage::disk($plugin->getDisk())->directories($directory),
+                static fn (string $path): bool => str_starts_with(basename($path), 'tenant-'),
+            );
+
+            foreach ([$directory, ...$tenantDirectories] as $path) {
+                $removed += (new ChunkedUpload($plugin->getDisk(), $path))->prune((int) $this->option('hours'));
+            }
         }
 
         $this->components->info("Removed {$removed} abandoned upload(s).");

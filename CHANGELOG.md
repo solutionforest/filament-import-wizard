@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.14.0
+- **Fixed on MySQL**: the review preview kept its columns in file order (MySQL's JSON type reordered them); review slices are now stored as text.
+- **Multi-tenant panels**: runs record their Filament tenant. The Import audit page, approvals and rejections are limited to the current tenant, so one tenant never sees or decides another's imports. `HeadlessImport::tenant()` records one for headless runs. Uploads go to a folder per tenant (`{directory}/{panel}/tenant-{key}`), and `import-wizard:prune-uploads` prunes those too. New migration (`tenant_type`, `tenant_id`). `docs/multi-tenancy.md`.
+- **Code around every queued job**: `ImportJobContext::around(fn (JobRun $run, Closure $next) => …)` wraps each review and import slice, so apps can set up their own context (a tenant connection, a current-site service) before rows are read or written.
+- **`LocaleColumns::writeUsing()`**: write translations stored outside the record's attributes (e.g. one row per language).
+- **Exports for importers whose columns aren't attributes**: an importer implementing `CustomizesExport` chooses the exported records (`modifyExportQuery()`) and computes each value (`resolveExportValue()`), e.g. one row per entry with a column per language.
+- **`CommitsRowsIndividually`**: importers whose rows are each atomic and safe to repeat can commit row by row instead of one transaction per slice. On PostgreSQL that doubled the speed of rows that open several savepoints each.
+- **`ext-pdo_sqlite` is optional**: `seen_store` defaults to `auto` (SQLite when the extension is loaded, else the database).
+- **CI on PostgreSQL and MySQL** besides SQLite, plus an Octane safety test (no per-request static state; jobs run back to back without leaking context).
+- **Filament 5.12 compatibility**: Filament now restores the panel inside queued import jobs; the test suite was updated for it and for its panel-origin check on nested Livewire components.
+- **Fixed**: queued review slices crashed on a real queue worker (the user was looked up through `app(Authenticatable::class)`, which Laravel binds to the current user, null on a worker); so did `import-wizard:run --user` unless the app had rebound the contract. Review slices now also run in the panel and tenant they were started in.
+- **Fixed**: CustomizesExport is applied to relation queries given to `FileExport::query()`.
+
+### Upgrading from 0.13
+- Run `php artisan migrate`. Runs recorded before the upgrade have no tenant, so on a panel with tenancy the Import audit page no longer lists them (and they can't be approved there). To keep them, fill `tenant_type` / `tenant_id` yourself, e.g. `update import_wizard_audits set tenant_type = 'team', tenant_id = …`.
+- On panels with tenancy, uploads (and the chunked-upload endpoints, now `/{panel}/{tenant}/import-wizard/upload/*`) move to the tenant's folder: finish or restart uploads that were in progress during the deploy.
+- `LocaleColumns::filler()` is now an instance method (`protected function filler(string $locale)`); subclasses overriding it must follow.
+- `ext-pdo_sqlite` is no longer required; with `seen_store` left at its default (`auto`) a server without it uses the database store.
+
 ## 0.13.0
 - **Quick start from a model**: `ImportWizardAction::make()->forModel(Product::class)` (or `ModelImporters::for(Product::class)` for the headless API and console) generates an importer from the model's table — fillable columns, types, nullability and `varchar` lengths become casts and rules; a blank cell in a NOT NULL column uses the column default. The class is generated from its own name, so queue workers define it too; it is only ever generated for real Eloquent models. `docs/quick-start-model.md`.
 - Translations (en, zh_CN, zh_TW, zh_HK) for the generated importer's completion message.

@@ -26,7 +26,18 @@ class UniqueInFile implements RowCheck
      */
     public function __construct(protected array $columns, ?SeenStore $store = null)
     {
-        $this->store = $store ?? (config('import-wizard.seen_store') === 'database' ? new DatabaseSeenStore : new SqliteSeenStore);
+        $this->store = $store ?? self::defaultStore();
+    }
+
+    /**
+     * The configured store. `sqlite` needs the pdo_sqlite extension; without it
+     * (or with `database`) the application database is used.
+     */
+    public static function defaultStore(): SeenStore
+    {
+        $configured = config('import-wizard.seen_store', 'auto');
+
+        return $configured !== 'database' && extension_loaded('pdo_sqlite') ? new SqliteSeenStore : new DatabaseSeenStore;
     }
 
     public function begin(string $runKey, bool $fresh = true): void

@@ -108,3 +108,49 @@ jobs:
         run: composer require --dev --no-interaction -W maatwebsite/excel spatie/simple-excel rap2hpoutre/fast-excel "box/spout:^3.3"
       - name: Files written by each library import, and our exports read back in each
         run: vendor/bin/pest tests/Interop tests/FileInteropTest.php
+
+  databases:
+    name: Pest on ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { database: PostgreSQL, connection: pgsql, port: 5432 }
+          - { database: MySQL, connection: mysql, port: 3306 }
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: import_wizard
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: import_wizard_test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_USER: import_wizard
+          MYSQL_PASSWORD: secret
+          MYSQL_DATABASE: import_wizard_test
+          MYSQL_ROOT_PASSWORD: secret
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -psecret" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, intl, pdo_sqlite, pdo_pgsql, pdo_mysql, zip, gd, dom, fileinfo, simplexml, xmlreader, xmlwriter
+          coverage: none
+          tools: composer:v2
+      - uses: ramsey/composer-install@v4
+      - name: Pest (tenancy, job hooks and Octane safety included)
+        env:
+          DB_CONNECTION: ${{ matrix.connection }}
+          DB_HOST: 127.0.0.1
+          DB_PORT: ${{ matrix.port }}
+          DB_DATABASE: import_wizard_test
+          DB_USERNAME: import_wizard
+          DB_PASSWORD: secret
+        run: vendor/bin/pest
