@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -22,6 +23,15 @@ return new class extends Migration
 
     public function down(): void
     {
+        // PostgreSQL won't turn text into json without being told how.
+        if (Schema::getConnection()->getDriverName() === 'pgsql') {
+            foreach (['errors_by_column', 'sample', 'preview'] as $column) {
+                DB::statement("alter table import_wizard_review_slices alter column {$column} type json using {$column}::json");
+            }
+
+            return;
+        }
+
         Schema::table('import_wizard_review_slices', function (Blueprint $table): void {
             $table->json('errors_by_column')->change();
             $table->json('sample')->change();
