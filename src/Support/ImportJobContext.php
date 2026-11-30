@@ -75,8 +75,6 @@ final class ImportJobContext
             $app->instance(self::class, new self);
         }
 
-        $registry = $app->make(self::class);
-
-        return $registry instanceof self ? $registry : new self;
+        return $app->make(self::class);
     }
 }
