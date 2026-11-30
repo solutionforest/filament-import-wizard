@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace SolutionForest\FilamentImportWizard\Models;
 
 use Filament\Actions\Imports\Importer;
-use Illuminate\Contracts\Auth\Authenticatable;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use SolutionForest\FilamentImportWizard\Support\Users;
 
 /**
  * One row per wizard run: who uploaded which file (with checksum), what the
@@ -80,7 +81,7 @@ class ImportAudit extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(app(Authenticatable::class)::class, 'user_id');
+        return $this->belongsTo(Users::model(Filament::getCurrentPanel()?->getAuthGuard()), 'user_id');
     }
 
     public function isPendingApproval(): bool

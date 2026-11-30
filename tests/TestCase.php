@@ -51,6 +51,9 @@ abstract class TestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app->bind(Authenticatable::class, User::class);
+        // The package looks users up through the auth provider (Laravel's own binding of the
+        // Authenticatable contract is the current user, which is null on a queue worker).
+        $app['config']->set('auth.providers.users.model', User::class);
         // Filament 5.12+ restores the panel in queued import jobs and, for users that are not a
         // FilamentUser (the plain test user), only allows that in the local environment.
         $app['config']->set('app.env', 'local');

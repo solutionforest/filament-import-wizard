@@ -13,6 +13,7 @@ use SolutionForest\FilamentImportWizard\ImportWizardPlugin;
 use SolutionForest\FilamentImportWizard\Models\ImportAudit;
 use SolutionForest\FilamentImportWizard\Support\CsvSource;
 use SolutionForest\FilamentImportWizard\Support\ImportStarter;
+use SolutionForest\FilamentImportWizard\Support\Users;
 
 /**
  * The maker–checker step: an approver releases (or rejects) an import that
@@ -99,8 +100,6 @@ class ImportApprovals
             return null;
         }
 
-        $user = app(Authenticatable::class)->newQuery()->find($audit->user_id);
-
-        return $user instanceof Authenticatable ? $user : null;
+        return Users::find($audit->user_id, Filament::getCurrentPanel()?->getAuthGuard());
     }
 }

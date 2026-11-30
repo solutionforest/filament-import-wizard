@@ -1,10 +1,22 @@
 <?php
 
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use SolutionForest\FilamentImportWizard\ImportWizardPlugin;
+use SolutionForest\FilamentImportWizard\Jobs\ReviewSlice;
+use SolutionForest\FilamentImportWizard\Models\ImportAudit;
+use SolutionForest\FilamentImportWizard\Support\CsvSource;
+use SolutionForest\FilamentImportWizard\Support\ImportJobContext;
+use SolutionForest\FilamentImportWizard\Support\JobRun;
+use SolutionForest\FilamentImportWizard\Support\Slice;
+use SolutionForest\FilamentImportWizard\Support\Users;
+use SolutionForest\FilamentImportWizard\Tests\Fixtures\ContactImporter;
 use SolutionForest\FilamentImportWizard\Tests\Fixtures\ImportContacts;
 use SolutionForest\FilamentImportWizard\Tests\Fixtures\Team;
 use SolutionForest\FilamentImportWizard\Tests\Fixtures\TeamMember;
@@ -83,3 +95,63 @@ class StringKeyedTeam extends Team
 
     protected $keyType = 'string';
 }
+
+it('runs a queued review slice in the panel and tenant it was started in, as on a real worker', function () {
+    config(['auth.providers.users.model' => TeamMember::class]);
+    // Laravel's own binding: the current user (none on a queue worker), not a model class.
+    app()->bind(Authenticatable::class, fn ($app) => call_user_func($app['auth']->userResolver()));
+    [$a, $b] = [Team::query()->create(['name' => 'A']), Team::query()->create(['name' => 'B'])];
+    $member = TeamMember::query()->create(['name' => 'Maker', 'team_id' => $a->getKey()]);
+    Storage::disk('imports')->put('team-imports/review.csv', "name,email\nAna,ana@x.com\nBen,bad\n");
+
+    $seen = [];
+    ImportJobContext::around(function (JobRun $run, Closure $next) use (&$seen): mixed {
+        $seen[] = [Filament::getCurrentPanel()?->getId(), Filament::getTenant()?->getKey(), auth()->id()];
+
+        return $next();
+    });
+
+    // Dispatched from a request in tenant A ...
+    Filament::setCurrentPanel(Filament::getPanel('teams'));
+    Filament::setTenant($a, isQuiet: true);
+    $job = reviewSliceFor($member, 'team-imports/review.csv');
+
+    // ... and run by a worker that has no panel, tenant or user.
+    Filament::setCurrentPanel(null);
+    Filament::setTenant(null, isQuiet: true);
+    $job->handle();
+
+    expect($seen)->toBe([['teams', $a->getKey(), $member->getKey()]])
+        ->and(DB::table('import_wizard_review_slices')->where('run_key', 'tenant-review')->value('invalid'))->toBe(1)
+        // The worker's own context is restored afterwards.
+        ->and(Filament::getCurrentPanel())->toBeNull()
+        ->and(Filament::getTenant())->toBeNull();
+
+    // A user who lost access to the tenant is refused.
+    $member->forceFill(['team_id' => $b->getKey()])->save();
+    expect(fn () => serialize($job) && unserialize(serialize($job))->handle())->toThrow(AuthorizationException::class)
+        ->and(Filament::getTenant())->toBeNull();
+
+    ImportJobContext::flush();
+})->group('security');
+
+function reviewSliceFor(TeamMember $user, string $path): ReviewSlice
+{
+    $source = new CsvSource('imports', $path);
+    $slice = $source->plan(100)->current();
+    $descriptor = new Slice('imports', $path, ',', $source->getHeaders(), $slice['offset'], $slice['count']);
+
+    return new ReviewSlice('tenant-review', 0, 1, $descriptor->toChunk(), ContactImporter::class, ['name' => 'name', 'email' => 'email'], [], 10, 10, $user->getKey(), 'web');
+}
+
+it('finds users on a queue worker or in the console, where no one is logged in', function () {
+    $user = User::forceCreate(['name' => 'Uploader']);
+    // Laravel's own binding of the contract: the current user, i.e. null here.
+    app()->bind(Authenticatable::class, fn ($app) => call_user_func($app['auth']->userResolver()));
+
+    expect(Users::find($user->getKey())?->getAuthIdentifier())->toBe($user->getKey())
+        ->and(Users::find((string) $user->getKey())?->getAuthIdentifier())->toBe($user->getKey())
+        ->and(Users::find(null))->toBeNull()
+        ->and(Users::model())->toBe(User::class)
+        ->and((new ImportAudit(['user_id' => $user->getKey()]))->user()->getRelated())->toBeInstanceOf(User::class);
+});

@@ -15,6 +15,7 @@ use SolutionForest\FilamentImportWizard\Support\CsvSource;
 use SolutionForest\FilamentImportWizard\Support\FileNormalizer;
 use SolutionForest\FilamentImportWizard\Support\ImportStarter;
 use SolutionForest\FilamentImportWizard\Support\RowValidator;
+use SolutionForest\FilamentImportWizard\Support\Users;
 
 /**
  * Server-side import for files too big to upload through the browser: put the
@@ -183,14 +184,8 @@ class ImportCommand extends Command
     protected function resolveUser(): ?Authenticatable
     {
         $id = $this->option('user');
-        $prototype = app(Authenticatable::class);
 
-        if (! is_scalar($id)) {
-            return null;
-        }
-
-        $user = $prototype->newQuery()->find($id);
-
-        return $user instanceof Authenticatable ? $user : null;
+        // Artisan::call() may pass an integer even though the CLI always gives a string.
+        return is_scalar($id) ? Users::find((string) $id) : null;
     }
 }
