@@ -14,9 +14,7 @@ use SolutionForest\FilamentImportWizard\Tests\Fixtures\ContactImporter;
  * state allowed is configuration registered once at boot.
  */
 it('keeps no per-request state in static properties', function () {
-    $allowed = [
-        ImportJobContext::class.'::callbacks', // callbacks registered at boot
-    ];
+    $allowed = [];
     $found = [];
 
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__).'/src')) as $file) {
@@ -69,4 +67,16 @@ it('runs one tenant\'s jobs without leaking its context into the next', function
         ->and($seen[0])->not->toBe($seen[1]);
 
     ImportJobContext::flush();
+});
+
+it('keeps job callbacks with the application they were registered on', function () {
+    ImportJobContext::around(fn ($run, Closure $next): string => 'wrapped');
+
+    expect(ImportJobContext::run(ContactImporter::class, [], null, 'review', fn (): string => 'ran'))->toBe('wrapped');
+
+    // A freshly booted application (the next test, a new Octane worker) starts without them,
+    // so callbacks registered in a service provider's boot() never pile up.
+    $this->refreshApplication();
+
+    expect(ImportJobContext::run(ContactImporter::class, [], null, 'review', fn (): string => 'ran'))->toBe('ran');
 });

@@ -22,19 +22,21 @@ use Filament\Actions\Imports\Models\Import;
  * ```
  *
  * A callback that doesn't call `$next` skips the job. Callbacks are app-wide
- * configuration, not request state, so they are safe on Octane.
+ * configuration, not request state, so they are safe on Octane. They belong to
+ * the application they were registered on (kept in its container, not in a
+ * static), so an app booted again — as every test does — starts without them.
  */
 final class ImportJobContext
 {
     /** @var list<Closure(JobRun, Closure(): mixed): mixed> */
-    private static array $callbacks = [];
+    private array $callbacks = [];
 
     /**
      * @param  Closure(JobRun, Closure(): mixed): mixed  $callback
      */
     public static function around(Closure $callback): void
     {
-        self::$callbacks[] = $callback;
+        self::registry()->callbacks[] = $callback;
     }
 
     /**
@@ -42,7 +44,7 @@ final class ImportJobContext
      */
     public static function flush(): void
     {
-        self::$callbacks = [];
+        self::registry()->callbacks = [];
     }
 
     /**
@@ -57,11 +59,24 @@ final class ImportJobContext
         $run = new JobRun($importer, $options, $import, $stage);
         $next = $job;
 
-        foreach (array_reverse(self::$callbacks) as $callback) {
+        foreach (array_reverse(self::registry()->callbacks) as $callback) {
             $inner = $next;
             $next = static fn (): mixed => $callback($run, $inner);
         }
 
         return $next();
+    }
+
+    private static function registry(): self
+    {
+        $app = app();
+
+        if (! $app->bound(self::class)) {
+            $app->instance(self::class, new self);
+        }
+
+        $registry = $app->make(self::class);
+
+        return $registry instanceof self ? $registry : new self;
     }
 }
