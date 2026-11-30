@@ -16,6 +16,7 @@ class TeamsPanelProvider extends PanelProvider
                 ->pages([ImportContacts::class])
                 ->disk('imports')
                 ->directory('team-imports')
+                ->chunkedUploads()
                 ->requireApproval()
                 ->canViewAllAuditsUsing(fn (): bool => true)
                 ->canApproveUsing(fn (): bool => true),

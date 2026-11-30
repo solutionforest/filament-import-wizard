@@ -135,7 +135,10 @@ final class ImportWizardPlugin implements Plugin
         }
 
         if ($this->chunkedUploads) {
-            $panel->authenticatedRoutes(function (): void {
+            // Tenant routes, so on panels with tenancy the tenant is identified (and the user's
+            // access to it checked) and uploads land in that tenant's folder. Without tenancy
+            // these are plain authenticated routes at the same URLs as before.
+            $panel->authenticatedTenantRoutes(function (): void {
                 Route::prefix('import-wizard/upload')->name('import-wizard.upload.')->group(function (): void {
                     Route::post('start', [ChunkedUploadController::class, 'start'])->name('start');
                     Route::post('chunk', [ChunkedUploadController::class, 'chunk'])->name('chunk');
@@ -417,8 +420,20 @@ final class ImportWizardPlugin implements Plugin
         $tenant = $panel !== null && $panel->getId() === $panelId && $panel->hasTenancy() ? Filament::getTenant() : null;
 
         return $tenant instanceof Model
-            ? $this->directory.'/'.$panelId.'/tenant-'.ImportAudit::tenantKey($tenant)
+            ? $this->directory.'/'.$panelId.'/'.self::tenantFolder($tenant)
             : $this->directory.'/'.$panelId;
+    }
+
+    /**
+     * The folder name of a tenant's uploads: `tenant-{key}` for plain keys (integers,
+     * UUIDs, ULIDs), a hash of the key for anything else, so a key containing `/`
+     * or `..` can never reach another tenant's folder or climb out of the panel's.
+     */
+    public static function tenantFolder(Model $tenant): string
+    {
+        $key = ImportAudit::tenantKey($tenant);
+
+        return preg_match('/^[A-Za-z0-9_-]{1,64}$/', $key) === 1 ? 'tenant-'.$key : 'tenant-h'.sha1($key);
     }
 
     public function getChunkSize(): int
