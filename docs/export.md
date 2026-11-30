@@ -72,6 +72,8 @@ class EntryImporter extends Importer implements CustomizesExport
 }
 ```
 
+`modifyExportQuery()` receives the list's query with its constraints — the tenant scope of a panel with tenancy, a relation manager's owner, the user's filters. Narrow or extend **that** query; never return a new one (`Entry::query()`), which would export every tenant's records. Resolved values are formatted and, in CSV, guarded against formulas like any other value.
+
 ## Rules stay valid: `verify()`
 
 Data that is already in your database may not satisfy the importer's rules (an old record with a bad e-mail). `verify()` runs the exported file through the importer's own

@@ -289,8 +289,9 @@ final class FileExport
     {
         $query = $this->query ?? $this->defaultQuery();
 
-        if (is_subclass_of($this->importer, CustomizesExport::class) && $query instanceof EloquentBuilder) {
-            $query = $this->importer::modifyExportQuery($query);
+        if (is_subclass_of($this->importer, CustomizesExport::class)) {
+            // A relation (e.g. a relation manager's records) becomes its constrained query.
+            $query = $this->importer::modifyExportQuery($query instanceof Relation ? $query->getQuery() : $query);
         }
 
         // lazyById() pages by primary key and would override a requested ordering: respect an explicit

@@ -16,7 +16,8 @@ interface CustomizesExport
 {
     /**
      * The records to export, from the list's query (filters, search and sorting applied)
-     * or the model's query.
+     * or the model's query. Narrow or extend the given query: it carries the tenant scope
+     * of a panel with tenancy, and a fresh query would export every tenant's records.
      *
      * @param  Builder<Model>  $query
      * @return Builder<Model>
