@@ -7,7 +7,7 @@
   <img src="https://img.shields.io/badge/Filament-5.x-FDAE4B" alt="Filament 5">
   <img src="https://img.shields.io/badge/PHPStan-level%2010-brightgreen?logo=php&logoColor=white" alt="PHPStan level 10">
   <a href="https://github.com/solutionforest/filament-import-wizard/actions/workflows/ci.yml"><img src="https://github.com/solutionforest/filament-import-wizard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/release-0.13.0-4f46e5" alt="Release 0.13.0">
+  <img src="https://img.shields.io/badge/release-0.14.0-4f46e5" alt="Release 0.14.0">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT">
 </p>
 
@@ -80,7 +80,7 @@ Release notes: [CHANGELOG.md](CHANGELOG.md).
 
 ```bash
 composer config repositories.filament-import-wizard vcs https://github.com/solutionforest/filament-import-wizard.git
-composer require solution-forest/filament-import-wizard:^0.13
+composer require solution-forest/filament-import-wizard:^0.14
 php artisan migrate
 ```
 
